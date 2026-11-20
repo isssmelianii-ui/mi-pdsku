@@ -110,58 +110,40 @@ export default function ProductListPage() {
         <p style={{ margin: 0, opacity: 0.9, fontSize: '0.95rem' }}>Belanja aman, cepat, dan terpercaya dengan pilihan produk berkualitas tinggi.</p>
       </div>
 
-      {/* BAR FILTER ATAS (Kategori, Pencarian, Batas Harga, & Urutkan tersusun rapi secara horizontal) */}
+      {/* BAR FILTER */}
       <div className="filter-bar">
-        {/* Kategori Tab */}
-        <div className="category-tabs">
-          {categories.map((cat) => {
-            const count = cat === 'Semua' ? products.length : products.filter((p) => p.category === cat).length
-            const isActive = selectedCategory === cat
-            return (
-              <button
-                key={cat}
-                onClick={() => setSelectedCategory(cat)}
-                className={`category-tab-btn ${isActive ? 'active' : ''}`}
-              >
-                {cat} ({count})
-              </button>
-            )
-          })}
-        </div>
-
-        {/* Kolom Pencarian */}
-        <div style={{ flex: '1', minWidth: '200px', maxWidth: '280px' }}>
-          <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-            <span style={{ position: 'absolute', left: '10px', fontSize: '0.9rem' }}>🔍</span>
-            <input
-              type="text"
-              placeholder="Cari produk..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              style={{ width: '100%', padding: '0.5rem 0.75rem 0.5rem 2.1rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.88rem', outline: 'none' }}
-            />
+        <div className="filter-top-row">
+          {/* Kategori Tab */}
+          <div className="category-tabs">
+            {categories.map((cat) => {
+              const count = cat === 'Semua' ? products.length : products.filter((p) => p.category === cat).length
+              const isActive = selectedCategory === cat
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setSelectedCategory(cat)}
+                  className={`category-tab-btn ${isActive ? 'active' : ''}`}
+                >
+                  {cat} ({count})
+                </button>
+              )
+            })}
           </div>
-        </div>
 
-        {/* Slider Batas Harga & Tombol Reset */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', minWidth: '240px' }}>
-          <div style={{ flex: '1' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', fontWeight: '700', color: '#4f46e5', marginBottom: '0.2rem' }}>
-              <span>Maks Harga</span>
-              <span>Rp {maxPrice.toLocaleString('id-ID')}</span>
+          {/* Kolom Pencarian, Urutkan & Reset */}
+          <div className="filter-controls">
+            <div style={{ position: 'relative', display: 'flex', alignItems: 'center', minWidth: '200px', flex: '1' }}>
+              <span style={{ position: 'absolute', left: '10px', fontSize: '0.9rem' }}>🔍</span>
+              <input
+                type="text"
+                placeholder="Cari produk..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                style={{ width: '100%', padding: '0.5rem 0.75rem 0.5rem 2.1rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.88rem', outline: 'none' }}
+              />
             </div>
-            <input
-              type="range"
-              min="200000"
-              max="15000000"
-              step="100000"
-              value={maxPrice}
-              onChange={(e) => setMaxPrice(Number(e.target.value))}
-              style={{ width: '100%', accentColor: '#4f46e5', cursor: 'pointer' }}
-            />
-          </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
@@ -174,6 +156,7 @@ export default function ProductListPage() {
             </select>
 
             <button
+              type="button"
               onClick={resetFilters}
               title="Reset Filter"
               style={{ padding: '0.5rem 0.75rem', background: '#f1f5f9', color: '#475569', border: '1px solid #cbd5e1', borderRadius: '8px', fontWeight: '600', fontSize: '0.82rem', cursor: 'pointer' }}
@@ -182,9 +165,26 @@ export default function ProductListPage() {
             </button>
           </div>
         </div>
+
+        {/* Slider Batas Harga */}
+        <div className="filter-price-row">
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', fontWeight: '700', color: '#4f46e5', marginBottom: '0.25rem' }}>
+            <span>Maks Harga</span>
+            <span>Rp {maxPrice.toLocaleString('id-ID')}</span>
+          </div>
+          <input
+            type="range"
+            min="200000"
+            max="15000000"
+            step="100000"
+            value={maxPrice}
+            onChange={(e) => setMaxPrice(Number(e.target.value))}
+            style={{ width: '100%', accentColor: '#4f46e5', cursor: 'pointer' }}
+          />
+        </div>
       </div>
 
-      {/* AREA KATALOG PRODUK (Full-width / Lebar Penuh ke samping) */}
+      {/* AREA KATALOG PRODUK */}
       <main>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
           <h2 style={{ margin: 0, fontSize: '1.2rem', color: '#1e293b' }}>
@@ -197,7 +197,7 @@ export default function ProductListPage() {
           <div className="card" style={{ textAlign: 'center', padding: '3rem 1rem', background: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
             <p style={{ fontSize: '1.1rem', fontWeight: '600', marginBottom: '0.5rem', color: '#1e293b' }}>Produk tidak ditemukan</p>
             <p className="muted" style={{ marginBottom: '1.5rem', fontSize: '0.9rem' }}>Coba ubah kata kunci pencarian atau batas harga.</p>
-            <button onClick={resetFilters} style={{ padding: '0.5rem 1.25rem', background: '#4f46e5', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: '600', cursor: 'pointer' }}>Reset Filter</button>
+            <button type="button" onClick={resetFilters} style={{ padding: '0.5rem 1.25rem', background: '#4f46e5', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: '600', cursor: 'pointer' }}>Reset Filter</button>
           </div>
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '1.5rem' }}>
@@ -234,7 +234,7 @@ export default function ProductListPage() {
                   </div>
 
                   <Link to={`/products/${product.id}`} style={{ textDecoration: 'none' }}>
-                    <button style={{ width: '100%', padding: '0.5rem', background: '#4f46e5', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: '600', cursor: 'pointer', textAlign: 'center' }}>Detail & Ulasan</button>
+                    <button type="button" style={{ width: '100%', padding: '0.5rem', background: '#4f46e5', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: '600', cursor: 'pointer', textAlign: 'center' }}>Detail & Ulasan</button>
                   </Link>
                 </div>
               </div>
