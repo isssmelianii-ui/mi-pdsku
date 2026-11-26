@@ -1,21 +1,21 @@
-// src/api/cartApi.js
+﻿// src/api/cartApi.js
 import { request } from './http'
 
-const BASE_URL = import.meta.env.VITE_CART_URL
+const BASE_URL = import.meta.env.VITE_GATEWAY_URL || 'http://localhost:8080'
 
-export const getCart = (userId) => request(BASE_URL, `/carts/${userId}`).then((res) => res.data)
+export const getCart = (userId) => request(BASE_URL, `/carts/${userId}`).then((res) => res.data ?? res)
 
 export const addToCart = (userId, productId, quantity) =>
   request(BASE_URL, '/carts', {
     method: 'POST',
     body: { user_id: userId, product_id: productId, quantity },
-  }).then((res) => res.data)
+  }).then((res) => res.data ?? res)
 
 export const updateCartItem = (itemId, quantity) =>
   request(BASE_URL, `/carts/items/${itemId}`, {
     method: 'PUT',
     body: { quantity },
-  }).then((res) => res.data)
+  }).then((res) => res.data ?? res)
 
 export const removeCartItem = (itemId) =>
   request(BASE_URL, `/carts/items/${itemId}`, { method: 'DELETE' })
