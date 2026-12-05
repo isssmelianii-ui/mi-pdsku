@@ -1,48 +1,57 @@
 ﻿// src/api/aggregate.js
-import { request } from './http'
 import { getCart } from './cartApi'
-import { getProduct } from './productApi'
+import { getProduct, getProducts } from './productApi'
 import { getProductReviews } from './reviewApi'
 
-const GATEWAY_URL = import.meta.env.VITE_GATEWAY_URL || 'http://localhost:8080'
-
-function formatProductImage(image) {
+export function formatProductImage(image) {
   if (!image || typeof image !== 'string') {
-    return 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=500&auto=format&fit=crop&q=60'
+    return ''
   }
   const cleaned = image.trim()
   if (!cleaned) {
-    return 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=500&auto=format&fit=crop&q=60'
+    return ''
   }
   if (cleaned.startsWith('http://') || cleaned.startsWith('https://') || cleaned.startsWith('data:')) {
     return cleaned
   }
   const compactBase64 = cleaned.replace(/\s+/g, '')
-  return `data:image/png;base64,${compactBase64}`
+  const imageType = compactBase64.startsWith('/9j/')
+    ? 'image/jpeg'
+    : compactBase64.startsWith('R0lGOD')
+      ? 'image/gif'
+      : compactBase64.startsWith('UklGR')
+        ? 'image/webp'
+        : 'image/png'
+  return `data:${imageType};base64,${compactBase64}`
 }
 
-// Mengambil katalog produk teragregasi (produk + ulasan + rating) dari API Gateway.
+// Mengambil produk dan ringkasan ulasan melalui API Gateway.
 export async function getCatalog() {
-  const payload = await request(GATEWAY_URL, '/catalog')
-  const items = Array.isArray(payload?.data) ? payload.data : []
+  const items = await getProducts()
+  const reviewResults = await Promise.allSettled(
+    items.map((item) => getProductReviews(item.id)),
+  )
 
-  const products = items.map((item) => ({
-    ...item,
-    id: item.id,
-    name: item.name,
-    category: item.category || 'Umum',
-    price: Number(item.price || 0),
-    stock: Number(item.stock ?? 0),
-    rating: item.average_rating ?? 0,
-    averageRating: item.average_rating,
-    reviewsCount: Number(item.review_count ?? item.reviews?.length ?? 0),
-    reviews: Array.isArray(item.reviews) ? item.reviews : [],
-    image: formatProductImage(item.image),
-  }))
+  const products = items.map((item, index) => {
+    const result = reviewResults[index]
+    const reviews = result.status === 'fulfilled' ? result.value : null
+
+    return {
+      ...item,
+      category: item.category || 'Umum',
+      price: Number(item.price || 0),
+      stock: Number(item.stock ?? 0),
+      rating: reviews?.summary.average_rating ?? 0,
+      averageRating: reviews?.summary.average_rating ?? 0,
+      reviewsCount: reviews?.summary.total_reviews ?? 0,
+      reviews: reviews?.reviews ?? [],
+      image: formatProductImage(item.image),
+    }
+  })
 
   return {
     products,
-    reviewServiceAvailable: Boolean(payload?.review_service_available),
+    reviewServiceAvailable: reviewResults.every((result) => result.status === 'fulfilled'),
   }
 }
 

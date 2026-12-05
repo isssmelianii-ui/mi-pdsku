@@ -79,16 +79,23 @@ class OrderController extends Controller
     }
 
     public function show(
+        Request $request,
         string $id,
         OrderService $orderService
     ): JsonResponse {
+        $identity = $this->forwardedIdentity($request);
+        if ($identity === null) {
+            return $this->unauthenticatedResponse();
+        }
+
         if (! ctype_digit($id) || (int) $id < 1) {
             return response()->json([
                 'message' => 'Pesanan tidak ditemukan.',
             ], 404);
         }
 
-        $order = $orderService->getOrder((int) $id);
+        $ownerId = $identity['role'] === 'admin' ? null : $identity['id'];
+        $order = $orderService->getOrder((int) $id, $ownerId);
 
         if (! $order) {
             return response()->json([
@@ -141,9 +148,15 @@ class OrderController extends Controller
     }
 
     public function pay(
+        Request $request,
         string $id,
         OrderService $orderService
     ): JsonResponse {
+        $identity = $this->forwardedIdentity($request);
+        if ($identity === null) {
+            return $this->unauthenticatedResponse();
+        }
+
         if (! ctype_digit($id) || (int) $id < 1) {
             return response()->json([
                 'message' => 'Pesanan tidak ditemukan.',
@@ -151,7 +164,8 @@ class OrderController extends Controller
         }
 
         try {
-            $order = $orderService->payOrder((int) $id);
+            $ownerId = $identity['role'] === 'admin' ? null : $identity['id'];
+            $order = $orderService->payOrder((int) $id, $ownerId);
 
             return response()->json([
                 'message' => 'Pembayaran pesanan berhasil.',
@@ -179,5 +193,35 @@ class OrderController extends Controller
                 ),
             ], 500);
         }
+    }
+
+    /**
+     * @return array{id: int, role: 'customer'|'admin'}|null
+     */
+    private function forwardedIdentity(Request $request): ?array
+    {
+        $id = $request->header('X-User-Id');
+        $role = $request->header('X-User-Role');
+
+        if (
+            ! is_string($id)
+            || ! ctype_digit($id)
+            || (int) $id < 1
+            || ! in_array($role, ['customer', 'admin'], true)
+        ) {
+            return null;
+        }
+
+        return [
+            'id' => (int) $id,
+            'role' => $role,
+        ];
+    }
+
+    private function unauthenticatedResponse(): JsonResponse
+    {
+        return response()->json([
+            'message' => 'Identitas pengguna tidak valid.',
+        ], 401);
     }
 }

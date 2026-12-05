@@ -114,9 +114,14 @@ class OrderService
         }
     }
 
-    public function getOrder(int $id): ?Order
+    public function getOrder(int $id, ?int $ownerId): ?Order
     {
-        return Order::with('items')->find($id);
+        $query = Order::with('items')->whereKey($id);
+        if ($ownerId !== null) {
+            $query->where('user_id', $ownerId);
+        }
+
+        return $query->first();
     }
 
     public function getUserOrders(
@@ -134,9 +139,14 @@ class OrderService
     }
 
     // 4. Proses perubahan status pesanan menjadi PAID.
-    public function payOrder(int $id): Order
+    public function payOrder(int $id, ?int $ownerId): Order
     {
-        $order = Order::find($id);
+        $query = Order::query()->whereKey($id);
+        if ($ownerId !== null) {
+            $query->where('user_id', $ownerId);
+        }
+
+        $order = $query->first();
 
         if (!$order) {
             throw new OrderBusinessException(

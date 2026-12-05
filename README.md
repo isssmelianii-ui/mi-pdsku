@@ -1,28 +1,30 @@
 ﻿# E-Commerce Microservices
 
-Repository ini berisi sistem e-commerce berbasis arsitektur microservices. Sistem terdiri dari Product Service, Cart Service, Review Service, dan Order Service. Setiap service berjalan sebagai aplikasi terpisah dan menggunakan database masing-masing.
+Repository ini berisi sistem e-commerce berbasis microservices dengan autentikasi JWT di API Gateway. Client hanya mengakses gateway; service dan database hanya tersedia di jaringan internal Docker Compose.
 
 ## 1. Architecture
 
 ### Service Overview
 
-| Service | Technology | Database | Port |
+| Service | Technology | Database | Container port |
 |---|---|---|---:|
-| Product Service | Node.js, Express | MySQL 8 | 3000 |
-| Cart Service | Laravel | PostgreSQL 16 | 3001 |
-| Review Service | Python, Flask | MongoDB 7 | 3002 |
-| Order Service | Laravel | MySQL 8 | 3003 |
+| API Gateway | Node.js, Express | - | 8080 (public) |
+| Product Service | Node.js, Express | MySQL 8 | 3000 (internal) |
+| Cart Service | Laravel | PostgreSQL 16 | 3001 (internal) |
+| Review Service | Python, Flask | MongoDB 7 | 3002 (internal) |
+| Order Service | Laravel | MySQL 8 | 3003 (internal) |
 
 ### Architecture Diagram
 
 ```mermaid
 flowchart TD
-    Client[API Client / Insomnia]
+    Client[React / API Client]
+    Client --> Gateway[API Gateway :8080]
 
-    Client --> Product[Product Service :3000]
-    Client --> Cart[Cart Service :3001]
-    Client --> Review[Review Service :3002]
-    Client --> Order[Order Service :3003]
+    Gateway --> Product[Product Service :3000]
+    Gateway --> Cart[Cart Service :3001]
+    Gateway --> Review[Review Service :3002]
+    Gateway --> Order[Order Service :3003]
 
     Product --> ProductDB[(MySQL)]
     Cart --> CartDB[(PostgreSQL)]
@@ -90,55 +92,58 @@ Database menggunakan named volumes agar data tetap tersedia setelah container di
 
 ### Product Service
 
-Base URL: `http://localhost:3000`
+Diakses melalui API Gateway: `http://localhost:8080`
 
 | Method | Endpoint | Description |
 |---|---|---|
-| GET | `/health` | Health check |
 | GET | `/products` | Get all products |
 | GET | `/products/{id}` | Get product by ID |
-| POST | `/products` | Create product |
-| PUT | `/products/{id}` | Update product |
-| DELETE | `/products/{id}` | Delete product |
+| POST, PUT, PATCH, DELETE | `/products[/{id}]` | Hanya admin |
 
 ### Cart Service
 
-Base URL: `http://localhost:3001`
+Diakses melalui API Gateway: `http://localhost:8080`
 
 | Method | Endpoint | Description |
 |---|---|---|
-| GET | `/carts/{userId}` | Get cart by user ID |
-| POST | `/carts` | Add item to cart |
-| PUT | `/carts/items/{id}` | Update cart item |
-| DELETE | `/carts/items/{id}` | Delete cart item |
-| DELETE | `/carts/{userId}` | Clear user cart |
+| GET, DELETE | `/carts/{userId}` | Perlu login; hanya pemilik atau admin |
+| POST | `/carts` | Perlu login; `user_id` harus milik sendiri |
+| PUT, DELETE | `/carts/items/{id}` | Perlu login; service memeriksa kepemilikan item |
 
 Cart Service berkomunikasi dengan Product Service untuk memvalidasi produk sebelum item ditambahkan ke keranjang.
 
 ### Review Service
 
-Base URL: `http://localhost:3002`
+Diakses melalui API Gateway: `http://localhost:8080`
 
 | Method | Endpoint | Description |
 |---|---|---|
-| POST | `/api/reviews` | Create review |
-| GET | `/api/reviews` | Get all reviews |
-| GET | `/api/reviews/{review_id}` | Get review by ID |
-| GET | `/api/reviews/product/{product_id}` | Get reviews by product |
-| PUT | `/api/reviews/{review_id}` | Update review |
-| DELETE | `/api/reviews/{review_id}` | Delete review |
+| POST | `/reviews` | Create review (perlu login; `user_id` harus milik sendiri) |
+| GET | `/reviews/product/{product_id}` | Get reviews by product (publik) |
 
 ### Order Service
 
-Base URL: `http://localhost:3003`
+Diakses melalui API Gateway: `http://localhost:8080`
 
 | Method | Endpoint | Description |
 |---|---|---|
-| GET | `/health` | Health check |
-| POST | `/orders` | Create order / checkout |
-| GET | `/orders/{id}` | Get order detail |
-| GET | `/orders/user/{userId}` | Get orders by user |
-| PATCH | `/orders/{id}/pay` | Pay an order |
+| POST | `/orders` | Create order / checkout (perlu login; `user_id` harus milik sendiri) |
+| GET | `/orders/{id}` | Get order detail (perlu login; service memeriksa kepemilikan) |
+| GET | `/orders/user/{userId}` | Get orders by user (hanya milik sendiri atau admin) |
+| PATCH | `/orders/{id}/pay` | Pay an order (perlu login; service memeriksa kepemilikan) |
+
+### Authentication
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/auth/login` | Login dan memperoleh JWT |
+| GET | `/auth/me` | Profil pengguna dari token (perlu login) |
+
+Akun belajar: `budi`, `siti`, atau `admin`; password ketiganya `rahasia123`. Jangan gunakan akun contoh atau password ini di lingkungan produksi.
+
+Semua endpoint yang tidak tercantum dalam kebijakan gateway ditolak. Penulisan review dan operasi yang membutuhkan kepemilikan objek juga diverifikasi di service terkait.
+
+Endpoint login dibatasi hingga 10 percobaan per menit per IP secara default; `LOGIN_LIMIT` dapat mengubah batas tersebut.
 
 #### Create Order
 
@@ -147,11 +152,12 @@ Request:
 ```http
 POST /orders
 Content-Type: application/json
+Authorization: Bearer <token>
 ```
 
 ```json
 {
-  "user_id": 8
+  "user_id": 1
 }
 ```
 
@@ -177,8 +183,17 @@ Variabel utama yang digunakan melalui Docker Compose:
 | Cart Service | `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `PRODUCT_SERVICE_URL`, `LOG_CHANNEL` |
 | Review Service | `HOST`, `PORT`, `FLASK_DEBUG`, `MONGO_URI`, `MONGO_DB_NAME`, `PRODUCT_SERVICE_URL` |
 | Order Service | `APP_URL`, `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `PRODUCT_SERVICE_URL`, `CART_SERVICE_URL`, `LOG_CHANNEL` |
+| API Gateway | `PORT`, `PRODUCT_URL`, `CART_URL`, `REVIEW_URL`, `ORDER_URL`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `LOGIN_LIMIT` |
 
-Template environment Order Service tersedia di `order-service/.env.example`. Jangan memasukkan file `.env` yang berisi kredensial atau rahasia ke repository publik.
+Hanya port gateway `8080` yang dibuka ke host. Port service dan database tetap tersedia untuk komunikasi internal Compose, tetapi tidak dapat dipanggil langsung dari browser atau API client. React memakai `VITE_GATEWAY_URL=http://localhost:8080` di `ecommerce-ui/.env`.
+
+Untuk menjalankan Docker Compose, salin `.env.example` di root repository menjadi `.env`, lalu isi `JWT_SECRET` dengan secret acak minimal 32 byte. Contoh membuat secret 256-bit:
+
+```bash
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+Compose dan Gateway akan menolak secret yang kosong atau kurang dari 32 byte. Untuk menjalankan Gateway langsung, gunakan `gateway/.env.example` sebagai template `gateway/.env`. Template environment Order Service tersedia di `order-service/.env.example`. Jangan memasukkan file `.env` yang berisi kredensial atau rahasia ke repository publik.
 
 ## 6. Order Service Design Decisions
 
