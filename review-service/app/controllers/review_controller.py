@@ -1,4 +1,4 @@
-from flask import request, jsonify
+﻿from flask import request, jsonify
 from marshmallow import ValidationError
 from app.services.review_service import ReviewService
 from app.schemas.review_schema import ReviewSchema, ReviewUpdateSchema
@@ -46,7 +46,21 @@ class ReviewController:
     def get_reviews_by_product(product_id):
         try:
             reviews = ReviewService.get_reviews_by_product(product_id)
-            return jsonify(reviews), 200
+            ratings = [
+                float(r["rating"]) for r in reviews
+                if isinstance(r, dict) and r.get("rating") is not None
+            ]
+            avg_rating = round(sum(ratings) / len(ratings), 2) if ratings else 0
+            return jsonify({
+                "message": "Berhasil mengambil ulasan produk",
+                "data": {
+                    "summary": {
+                        "average_rating": avg_rating,
+                        "total_reviews": len(reviews),
+                    },
+                    "reviews": reviews,
+                }
+            }), 200
         except AppError as e:
             return jsonify({"error": e.message}), e.status_code
 

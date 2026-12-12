@@ -1,14 +1,17 @@
+FROM php:8.3-apache
 
-FROM php:8.3-cli
-
-RUN apt-get update && apt-get install -y \
+RUN apt-get update && apt-get install -y --no-install-recommends \
     git \
     unzip \
     libzip-dev \
     && docker-php-ext-install pdo_mysql zip \
+    && a2enmod rewrite \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+
+ENV APACHE_DOCUMENT_ROOT=/var/www/html/public
+RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf
 
 WORKDIR /var/www/html
 
@@ -25,5 +28,7 @@ RUN mkdir -p storage/framework/cache \
 
 EXPOSE 3003
 
+RUN sed -ri -e 's/Listen 80/Listen 3003/' /etc/apache2/ports.conf \
+    && sed -ri -e 's/:80>/:3003>/' /etc/apache2/sites-available/000-default.conf
 
-CMD ["sh", "-c", "if [ ! -f .env ]; then cp .env.example .env; fi; if ! grep -q '^APP_KEY=base64:' .env; then php artisan key:generate --force; fi; php artisan migrate --force && php artisan serve --host=0.0.0.0 --port=3003"]
+CMD ["sh", "-c", "if [ ! -f .env ]; then cp .env.example .env; fi; if ! grep -q '^APP_KEY=base64:' .env; then php artisan key:generate --force; fi; php artisan migrate --force && exec apache2-foreground"]

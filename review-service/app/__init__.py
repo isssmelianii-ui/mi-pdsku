@@ -1,4 +1,4 @@
-from flask import Flask
+﻿from flask import Flask
 from app.database import init_db
 from app.routes.review_routes import review_bp
 
@@ -8,8 +8,9 @@ def create_app():
     # Inisialisasi Database MongoDB
     init_db(app)
     
-    # Registrasi Blueprint
+    # Registrasi Blueprint (dengan prefix /api dan root agar kompatibel dengan gateway)
     app.register_blueprint(review_bp, url_prefix="/api")
+    app.register_blueprint(review_bp, name="reviews_root")
     
     @app.route("/", methods=["GET"])
     def index():

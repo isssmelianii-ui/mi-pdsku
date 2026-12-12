@@ -1,7 +1,10 @@
-﻿// src/api/aggregate.js
+// src/api/aggregate.js
 import { getCart } from './cartApi'
-import { getProduct, getProducts } from './productApi'
+import { request } from './http'
+import { getProduct } from './productApi'
 import { getProductReviews } from './reviewApi'
+
+const GATEWAY_URL = import.meta.env.VITE_GATEWAY_URL || 'http://localhost:8080'
 
 export function formatProductImage(image) {
   if (!image || typeof image !== 'string') {
@@ -25,33 +28,43 @@ export function formatProductImage(image) {
   return `data:${imageType};base64,${compactBase64}`
 }
 
-// Mengambil produk dan ringkasan ulasan melalui API Gateway.
+// Mengambil katalog produk + ringkasan rating dan status stale melalui endpoint gabungan /catalog di gateway.
 export async function getCatalog() {
-  const items = await getProducts()
-  const reviewResults = await Promise.allSettled(
-    items.map((item) => getProductReviews(item.id)),
-  )
+  const payload = await request(GATEWAY_URL, '/catalog')
+  const rawItems = Array.isArray(payload?.data) ? payload.data : Array.isArray(payload) ? payload : []
+  const stale = Boolean(payload?.meta?.stale)
+  const rawDegraded = payload?.meta?.degraded
+  const degraded = Array.isArray(rawDegraded)
+    ? rawDegraded
+    : rawDegraded && typeof rawDegraded === 'object'
+      ? Object.keys(rawDegraded).filter((k) => rawDegraded[k])
+      : []
 
-  const products = items.map((item, index) => {
-    const result = reviewResults[index]
-    const reviews = result.status === 'fulfilled' ? result.value : null
+  const products = rawItems.map((item) => {
+    const ratingObj = item.rating && typeof item.rating === 'object' ? item.rating : null
+    const avgRating =
+      ratingObj?.average_rating ??
+      (typeof item.rating === 'number' ? item.rating : Number(item.averageRating ?? 0))
+    const totalReviews = ratingObj?.total_reviews ?? Number(item.reviewsCount ?? 0)
 
     return {
       ...item,
       category: item.category || 'Umum',
       price: Number(item.price || 0),
       stock: Number(item.stock ?? 0),
-      rating: reviews?.summary.average_rating ?? 0,
-      averageRating: reviews?.summary.average_rating ?? 0,
-      reviewsCount: reviews?.summary.total_reviews ?? 0,
-      reviews: reviews?.reviews ?? [],
+      rating: avgRating,
+      averageRating: avgRating,
+      reviewsCount: totalReviews,
+      reviews: Array.isArray(item.reviews) ? item.reviews : [],
       image: formatProductImage(item.image),
     }
   })
 
   return {
     products,
-    reviewServiceAvailable: reviewResults.every((result) => result.status === 'fulfilled'),
+    stale,
+    degraded,
+    reviewServiceAvailable: !degraded.includes('review-service'),
   }
 }
 

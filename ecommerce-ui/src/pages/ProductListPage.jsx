@@ -1,4 +1,4 @@
-import { useState } from 'react'
+﻿import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getCatalog } from '../api/aggregate'
 import AsyncView from '../components/AsyncView'
@@ -45,16 +45,23 @@ export default function ProductListPage() {
       {/* BANNER UTAMA */}
       <div style={{ background: 'linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)', borderRadius: '12px', padding: '2rem', color: '#fff', boxShadow: '0 4px 20px rgba(79, 70, 229, 0.15)' }}>
         <span style={{ background: 'rgba(255,255,255,0.2)', padding: '0.25rem 0.75rem', borderRadius: '20px', fontSize: '0.75rem', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '1px' }}>
-          🔥 Flash Sale & Promo Spesial
+          Flash Sale & Promo Spesial
         </span>
         <h1 style={{ fontSize: '1.85rem', margin: '0.5rem 0 0.5rem 0', fontWeight: '800' }}>Temukan Produk Impian Anda</h1>
         <p style={{ margin: 0, opacity: 0.9, fontSize: '0.95rem' }}>Belanja aman, cepat, dan terpercaya dengan pilihan produk berkualitas tinggi.</p>
       </div>
 
-      {/* BAR FILTER */}
+      {/* BANNER STALE / DEGRADED */}
+      {data.stale && (
+        <p className="alert alert-warning">
+          Daftar produk ditampilkan dari data terakhir yang tersimpan. Stok dan harga mungkin belum yang terbaru.
+        </p>
+      )}
       {!data.reviewServiceAvailable && (
         <p className="alert alert-error">Ulasan belum dapat dimuat saat ini.</p>
       )}
+
+      {/* BAR FILTER */}
       <div className="filter-bar">
         <div className="filter-top-row">
           {/* Kategori Tab */}
@@ -78,13 +85,12 @@ export default function ProductListPage() {
           {/* Kolom Pencarian, Urutkan & Reset */}
           <div className="filter-controls">
             <div style={{ position: 'relative', display: 'flex', alignItems: 'center', minWidth: '200px', flex: '1' }}>
-              <span style={{ position: 'absolute', left: '10px', fontSize: '0.9rem' }}>🔍</span>
               <input
                 type="text"
                 placeholder="Cari produk..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                style={{ width: '100%', padding: '0.5rem 0.75rem 0.5rem 2.1rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.88rem', outline: 'none' }}
+                style={{ width: '100%', padding: '0.5rem 0.75rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.88rem', outline: 'none' }}
               />
             </div>
 
@@ -94,7 +100,7 @@ export default function ProductListPage() {
               style={{ padding: '0.5rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.85rem', background: '#fff', cursor: 'pointer' }}
             >
               <option value="default">Urutkan</option>
-              <option value="rating">Rating ★</option>
+              <option value="rating">Rating *</option>
               <option value="price-asc">Termurah</option>
               <option value="price-desc">Termahal</option>
             </select>
@@ -160,7 +166,7 @@ export default function ProductListPage() {
                   </div>
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.82rem', marginBottom: '0.35rem' }}>
-                    <span className="stars" style={{ color: '#f59e0b' }}>★</span>
+                    <span className="stars" style={{ color: '#f59e0b' }}>*</span>
                     <strong style={{ color: '#1e293b' }}>{product.rating}</strong>
                     <span className="muted" style={{ color: '#64748b' }}>({product.reviewsCount} ulasan)</span>
                   </div>

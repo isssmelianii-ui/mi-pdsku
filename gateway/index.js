@@ -55,8 +55,15 @@ function forwardIdentity(proxyReq, req) {
     proxyReq.setHeader('X-User-Id', String(req.user.id))
     proxyReq.setHeader('X-User-Role', req.user.role)
   }
-  // Kalau body sudah dibaca gateway, kirim ulang ke service.
-  fixRequestBody(proxyReq, req)
+  // Kalau body sudah dibaca gateway (misalnya oleh authorize), tulis ulang ke proxyReq.
+  if (req.body !== undefined && req.body !== null) {
+    const bodyData = typeof req.body === 'string' ? req.body : JSON.stringify(req.body)
+    proxyReq.setHeader('Content-Type', 'application/json')
+    proxyReq.setHeader('Content-Length', Buffer.byteLength(bodyData))
+    proxyReq.write(bodyData)
+  } else {
+    fixRequestBody(proxyReq, req)
+  }
 }
 
 // Path di sebelah kiri diteruskan ke service di sebelah kanan (lihat config.js).
