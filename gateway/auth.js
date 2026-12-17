@@ -1,5 +1,6 @@
 ﻿import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
+import { log } from './logger.js'
 import { findUser } from './users.js'
 
 const SECRET = process.env.JWT_SECRET
@@ -27,6 +28,8 @@ export async function login(req, res) {
   const user = findUser(username)
   const passwordOk = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH)
   if (!user || !passwordOk) {
+    // Username yang diketik tidak dicatat: orang sering salah mengetik password di kolom itu.
+    log.warn('login gagal', { requestId: req.id, ip: req.ip })
     return res.status(401).json({ message: 'Username atau password salah' })
   }
 
@@ -37,6 +40,7 @@ export async function login(req, res) {
     expiresIn: EXPIRES_IN,
   })
 
+  log.info('login berhasil', { requestId: req.id, userId: user.id, ip: req.ip })
   res.json({
     message: 'Login berhasil',
     data: { token, user: { id: user.id, name: user.name, role: user.role } },

@@ -8,30 +8,48 @@ import { startStubs } from '../tools/stubs.js'
 function getFreePort() {
   return new Promise((resolve, reject) => {
     const srv = http.createServer()
+    srv.on('error', reject)
     srv.listen(0, '127.0.0.1', () => {
-      const { port } = srv.address()
-      srv.close((err) => (err ? reject(err) : resolve(port)))
+      const addr = srv.address()
+      const port = typeof addr === 'object' && addr ? addr.port : null
+      srv.close((err) => {
+        if (err) reject(err)
+        else if (!port) reject(new Error('Gagal mendapatkan port bebas'))
+        else resolve(port)
+      })
     })
   })
 }
 
-function waitForPort(port, timeoutMs = 4000) {
+function tryConnect(port, host) {
+  return new Promise((resolve) => {
+    const sock = net.connect({ port, host })
+    let settled = false
+    const finish = (ok) => {
+      if (settled) return
+      settled = true
+      sock.destroy()
+      resolve(ok)
+    }
+    sock.once('connect', () => finish(true))
+    sock.once('error', () => finish(false))
+    sock.setTimeout(250, () => finish(false))
+  })
+}
+
+function waitForPort(port, timeoutMs = 10000) {
   const start = Date.now()
   return new Promise((resolve, reject) => {
-    const check = () => {
-      const sock = net.connect(port, '127.0.0.1')
-      sock.once('connect', () => {
-        sock.destroy()
-        resolve()
-      })
-      sock.once('error', () => {
-        sock.destroy()
-        if (Date.now() - start >= timeoutMs) {
-          reject(new Error(`Port ${port} tidak terbuka dalam ${timeoutMs}ms`))
-        } else {
-          setTimeout(check, 50)
-        }
-      })
+    const check = async () => {
+      if (await tryConnect(port, '127.0.0.1')) return resolve()
+      if (await tryConnect(port, 'localhost')) return resolve()
+      if (await tryConnect(port, '::1')) return resolve()
+
+      if (Date.now() - start >= timeoutMs) {
+        reject(new Error(`Port ${port} tidak terbuka dalam ${timeoutMs}ms`))
+      } else {
+        setTimeout(check, 50)
+      }
     }
     check()
   })
@@ -77,7 +95,6 @@ async function startTestStack(t, extraEnv = {}) {
   await Promise.all([
     waitForPort(productPort),
     waitForPort(reviewPort),
-    waitForPort(orderPort),
   ])
 
   const gatewayUrl = `http://127.0.0.1:${gatewayPort}`

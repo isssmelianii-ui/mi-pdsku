@@ -1,0 +1,19 @@
+services:
+  chaos:
+    image: node:22-alpine
+    working_dir: /app
+    volumes:
+      - ./gateway:/app:ro
+    command: ["node", "tools/chaos.js", "--target", "http://product-service:3000", "--port", "3102"]
+    ports:
+      - "3102:3102"
+    depends_on:
+      product-service:
+        condition: service_healthy
+
+  gateway:
+    environment:
+      - PRODUCT_URL=http://chaos:3102
+    depends_on:
+      chaos:
+        condition: service_started
